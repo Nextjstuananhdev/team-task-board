@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Team Task - Mini App</title>
+    <!-- Nhúng thư viện Telegram WebApp và SortableJS để kéo thả mượt trên Mobile -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #f0f2f5;
+            --text-color: #000;
+            --card-bg: #fff;
+            --border-color: #e0e0e0;
+        }
+        /* Style tự động đổi màu theo giao diện Dark/Light của Telegram */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-color: #18222d;
+                --text-color: #fff;
+                --card-bg: #212d3b;
+                --border-color: #2c3947;
+            }
+        }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            background-color: var(--tg-theme-bg-color, var(--bg-color)); 
+            color: var(--tg-theme-text-color, var(--text-color)); 
+            margin: 0; 
+            padding: 10px; 
+            overflow: hidden; /* Chống cuộn dọc toàn trang */
+        }
+        
+        .header { text-align: center; margin-bottom: 15px; padding-top: 10px; }
+        .header h2 { margin: 0; font-size: 18px; }
+        .header p { margin: 5px 0 0; font-size: 13px; opacity: 0.7; }
+        
+        /* Bảng Kanban vuốt ngang */
+        .board { 
+            display: flex; 
+            overflow-x: auto; 
+            scroll-snap-type: x mandatory; 
+            gap: 15px; 
+            padding-bottom: 20px; 
+            height: calc(100vh - 100px); 
+        }
+        
+        /* Cột */
+        .column { 
+            flex: 0 0 85vw; /* Mỗi cột chiếm 85% chiều rộng màn hình mobile */
+            scroll-snap-align: center; 
+            background: var(--tg-theme-secondary-bg-color, #e4e8ec); 
+            border-radius: 12px; 
+            padding: 15px; 
+            display: flex; 
+            flex-direction: column; 
+        }
+        @media (prefers-color-scheme: dark) {
+            .column { background: #131c25; }
+        }
+        
+        .column h3 { margin-top: 0; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .task-list { flex-grow: 1; min-height: 200px; overflow-y: auto; }
+        
+        /* Thẻ Task */
+        .task-card { 
+            background: var(--card-bg); 
+            border: 1px solid var(--border-color); 
+            border-radius: 8px; 
+            padding: 12px; 
+            margin-bottom: 10px; 
+            cursor: grab; 
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .task-card:active { cursor: grabbing; box-shadow: 0 4px 8px rgba(0,0,0,0.1); transform: scale(1.02); }
+        .task-title { font-weight: 600; font-size: 14px; margin-bottom: 8px; line-height: 1.4; }
+        .task-meta { font-size: 12px; opacity: 0.8; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* Tags & Avatars */
+        .tag { background: rgba(33, 150, 243, 0.2); color: #2196f3; padding: 2px 8px; border-radius: 12px; font-size: 12px; }
+        .avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-block; text-align: center; line-height: 26px; font-size: 11px; color: white; font-weight: bold; }
+        .bg-blue { background: #2196f3; } 
+        .bg-green { background: #4caf50; } 
+        .bg-orange { background: #ff9800; }
+        .bg-red { background: #f44336; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h2>🏗️ Bảng Tiến Độ Culi Team</h2>
+        <p>Vuốt ngang để xem các cột. Kéo thả thẻ để cập nhật.</p>
+    </div>
+    
+    <div class="board">
+        <!-- Cột Việc Mới -->
+        <div class="column">
+            <h3>📝 Việc Mới <span class="tag">2</span></h3>
+            <div class="task-list" id="todo">
+                <div class="task-card">
+                    <div class="task-title">Khảo sát mặt bằng dự án A (Q7)</div>
+                    <div class="task-meta">
+                        <span style="color: #f44336; font-weight: bold;">🚨 Chiều nay</span>
+                        <div class="avatar bg-blue">Huy</div>
+                    </div>
+                </div>
+                <div class="task-card">
+                    <div class="task-title">Check giá vật tư thép Miền Nam đợt 2</div>
+                    <div class="task-meta">
+                        <span>📅 Mai</span>
+                        <div class="avatar bg-orange">Nam</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Cột Đang Thi Công -->
+        <div class="column">
+            <h3>🚧 Đang Thi Công <span class="tag">1</span></h3>
+            <div class="task-list" id="in-progress">
+                <div class="task-card">
+                    <div class="task-title">Đổ bê tông móng D1</div>
+                    <div class="task-meta">
+                        <span>📅 24/04</span>
+                        <div class="avatar bg-green">Đội 1</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Cột Hoàn Thành -->
+        <div class="column">
+            <h3>✅ Hoàn Thành <span class="tag">1</span></h3>
+            <div class="task-list" id="done">
+                <div class="task-card" style="opacity: 0.7;">
+                    <div class="task-title">Ký hợp đồng cung cấp xi măng</div>
+                    <div class="task-meta">
+                        <span>✔️ Đã xong</span>
+                        <div class="avatar bg-red">Sếp</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Init Telegram Web App (khi chạy thật trong Tele)
+        try {
+            const tg = window.Telegram.WebApp;
+            tg.expand(); // Tự động mở full màn hình
+            tg.ready();
+        } catch(e) {}
+
+        // Kích hoạt kéo thả mượt mà trên điện thoại
+        const columns = ['todo', 'in-progress', 'done'];
+        columns.forEach(id => {
+            new Sortable(document.getElementById(id), {
+                group: 'kanban', // Chung 1 group để kéo qua lại giữa các cột được
+                animation: 150,
+                delay: 100, // Cần delay nhẹ trên mobile để phân biệt vuốt ngang và kéo thẻ
+                delayOnTouchOnly: true,
+                ghostClass: "sortable-ghost",
+                onEnd: function (evt) {
+                    const toList = evt.to.id; // Cột đích đến
+                    console.log(`Đã chuyển task sang: ${toList}`);
+                    
+                    // Rung nhẹ điện thoại (chỉ hoạt động trong Telegram)
+                    try {
+                        window.Telegram.WebApp.HapticFeedback.impactOccurred('light');
+                    } catch(e) {}
+                },
+            });
+        });
+    </script>
+</body>
+</html>
